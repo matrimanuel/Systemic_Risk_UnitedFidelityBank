@@ -1,2 +1,2 @@
 # Systemic_Risk_UnitedFidelityBank
-In this repo is an analysis of the failure of United Fidelity Bank and the effect on the regional bank of the USA.
+This is a semplified analysis of the risk of the regional US bank due to the failure of United Fidelity Bank. I will perform some semplified analysis just to apply accademic studies.
