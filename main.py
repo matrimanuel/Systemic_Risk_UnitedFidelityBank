@@ -1,23 +1,25 @@
 from pathlib import Path
 from src.preprocessing import run_preprocessing
 from src.quantile_var import run_module1
+from src.systemic_risk import run_module2
 
 PROC_DIR = Path("data/processed")
 
 
 def main() -> None:
-    #Modulo 0: genera i CSV processati solo se non esistono già
     required_files = ["regional_metrics.csv", "system_metrics.csv", "macro_metrics.csv"]
     if not all((PROC_DIR / f).exists() for f in required_files):
-        reg_df, sys_df, macro_df = run_preprocessing()
+        reg_df, _, _ = run_preprocessing()
         print(f"Preprocessing completato: {len(reg_df)} righe allineate.")
 
-    #Modulo 1: Quantile Regression, Quantile Process e CAViaR (salva grafici e tabelle)
     tickers = ["KRE", "ZION", "FCNCA", "JPM", "BAC"]
-    summary_df = run_module1(tickers=tickers, tau=0.05)
+    summary_m1 = run_module1(tickers=tickers, tau=0.05)
+    print("\n=== Modulo 1: VaR 5% (QR vs CAViaR) ===")
+    print(summary_m1.round(4))
 
-    print("\n=== Riepilogo Modulo 1 (VaR 5% - QR vs CAViaR) ===")
-    print(summary_df.round(4))
+    summary_m2 = run_module2(tau=0.05, system_proxy="XLF")
+    print("\n=== Modulo 2: Rischio Sistemico (MES & -ΔCoVaR 5% vs XLF) ===")
+    print(summary_m2.round(4))
 
 
 if __name__ == "__main__":
