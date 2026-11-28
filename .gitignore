@@ -18,4 +18,5 @@ env/
 *.json
 
 #dati per licenza
-data/raw/
+data/
+output/
