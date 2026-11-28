@@ -12,11 +12,9 @@ venv/
 env/
 
 # Data & Large Files (Evita di caricare dataset pesanti su GitHub)
-*.csv
 *.xlsx
 *.tsv
 *.json
 
 #dati per licenza
 data/
-output/

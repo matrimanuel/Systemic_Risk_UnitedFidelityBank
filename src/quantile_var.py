@@ -6,7 +6,9 @@ import statsmodels.api as sm
 from scipy.optimize import minimize
 
 PROC_DIR = Path("data/processed")
-FIGS_DIR = Path("output/figs")
+OUT_DIR = Path("output/module1_quantile_var")
+FIGS_DIR = OUT_DIR / "figs"
+TABLES_DIR = OUT_DIR / "tables"
 
 
 def load_processed_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -36,7 +38,6 @@ def fit_caviar_sav(returns: pd.Series, tau: float = 0.05) -> tuple[pd.Series, di
             q[t] = b0 + b1 * q[t - 1] + b2 * abs(r[t - 1])
         return _pinball_loss(r - q, tau)
 
-    # Griglia iniziale semplice per evitare minimi locali
     best_res = None
     for b1_init in (0.75, 0.85, 0.92):
         init = np.array([q0 * (1.0 - b1_init), b1_init, -0.15])
@@ -74,14 +75,20 @@ def run_quantile_analysis(ticker: str = "KRE", tau: float = 0.05) -> dict:
     X = sm.add_constant(df.drop(columns=["y"]))
 
     # 1. Quantile Regression al livello tau (es. 5%)
-    qr_model = sm.QuantReg(y, X).fit(q=tau)
+    qr_model = sm.QuantReg(y, X).fit(q=tau, max_iter=5000)
     q_qr = pd.Series(qr_model.predict(X), index=df.index, name=f"QR_{int(tau*100)}")
+
+    qr_table = pd.DataFrame({
+        "coef": qr_model.params,
+        "std_err": qr_model.bse,
+        "p_value": qr_model.pvalues,
+    })
 
     # 2. Quantile Process su griglia di quantili
     taus = [0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95]
     process_rows = []
     for t_val in taus:
-        fit_t = sm.QuantReg(y, X).fit(q=t_val)
+        fit_t = sm.QuantReg(y, X).fit(q=t_val, max_iter=5000)
         ci = fit_t.conf_int()
         process_rows.append({
             "tau": t_val,
@@ -95,11 +102,16 @@ def run_quantile_analysis(ticker: str = "KRE", tau: float = 0.05) -> dict:
     # 3. CAViaR (SAV)
     q_caviar, caviar_params = fit_caviar_sav(y, tau=tau)
 
-    # 4. Backtest violazioni (Hit rate: quota di giorni con r_t < q_t)
+    # 4. Backtest violazioni
     hit_qr = float((y < q_qr).mean())
     hit_cav = float((y < q_caviar).mean())
 
-    # 5. Grafico diagnostico
+    # 5. Salvataggio tabelle in output/module1_quantile_var/tables/
+    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    qr_table.round(6).to_csv(TABLES_DIR / f"qr_params_{ticker}.csv", index_label="variable")
+    q_process.round(6).to_csv(TABLES_DIR / f"quantile_process_{ticker}.csv", index=False)
+
+    # 6. Salvataggio grafico in output/module1_quantile_var/figs/
     FIGS_DIR.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(2, 1, figsize=(11, 7), gridspec_kw={"height_ratios": [2, 1.2]})
 
@@ -128,20 +140,37 @@ def run_quantile_analysis(ticker: str = "KRE", tau: float = 0.05) -> dict:
     axes[1].grid(alpha=0.25)
 
     plt.tight_layout()
-    fig_path = FIGS_DIR / f"module1_quantile_var_{ticker}.png"
+    fig_path = FIGS_DIR / f"var_quantile_process_{ticker}.png"
     plt.savefig(fig_path, dpi=150)
     plt.close(fig)
 
     return {
         "ticker": ticker,
         "tau": tau,
-        "qr_summary_table": pd.DataFrame({
-            "coef": qr_model.params,
-            "std_err": qr_model.bse,
-            "p_value": qr_model.pvalues,
-        }),
+        "qr_summary_table": qr_table,
         "caviar_params": caviar_params,
         "hit_rate_qr": hit_qr,
         "hit_rate_caviar": hit_cav,
         "fig_path": fig_path,
     }
+
+
+def run_module1(tickers: list[str], tau: float = 0.05) -> pd.DataFrame:
+    """Esegue il Modulo 1 su una lista di titoli e salva la tabella riepilogativa."""
+    summary_rows = []
+    for ticker in tickers:
+        res = run_quantile_analysis(ticker=ticker, tau=tau)
+        summary_rows.append({
+            "ticker": ticker,
+            "tau": tau,
+            "caviar_beta0": res["caviar_params"]["beta0"],
+            "caviar_beta1_pers": res["caviar_params"]["beta1_pers"],
+            "caviar_beta2_shock": res["caviar_params"]["beta2_shock"],
+            "hit_rate_qr": res["hit_rate_qr"],
+            "hit_rate_caviar": res["hit_rate_caviar"],
+        })
+
+    summary_df = pd.DataFrame(summary_rows).set_index("ticker")
+    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    summary_df.round(6).to_csv(TABLES_DIR / "summary_var_backtest.csv")
+    return summary_df

@@ -1,29 +1,23 @@
+from pathlib import Path
 from src.preprocessing import run_preprocessing
+from src.quantile_var import run_module1
+
+PROC_DIR = Path("data/processed")
 
 
 def main() -> None:
-    reg_df, sys_df, macro_df = run_preprocessing()
-    print("regional_metrics:", reg_df.shape)
-    print("system_metrics:  ", sys_df.shape)
-    print("macro_metrics:   ", macro_df.shape)
-    print("\nPrime 3 righe macro_metrics:")
-    print(macro_df.head(3).round(4))
+    #Modulo 0: genera i CSV processati solo se non esistono già
+    required_files = ["regional_metrics.csv", "system_metrics.csv", "macro_metrics.csv"]
+    if not all((PROC_DIR / f).exists() for f in required_files):
+        reg_df, sys_df, macro_df = run_preprocessing()
+        print(f"Preprocessing completato: {len(reg_df)} righe allineate.")
 
+    #Modulo 1: Quantile Regression, Quantile Process e CAViaR (salva grafici e tabelle)
+    tickers = ["KRE", "ZION", "FCNCA", "JPM", "BAC"]
+    summary_df = run_module1(tickers=tickers, tau=0.05)
 
-if __name__ == "__main__":
-    main()
-
-    from src.quantile_var import run_quantile_analysis
-
-
-def main() -> None:
-    for ticker in ["KRE", "JPM"]:
-        res = run_quantile_analysis(ticker=ticker, tau=0.05)
-        print(f"\n==================== {ticker} (VaR 5%) ====================")
-        print(res["qr_summary_table"].round(4))
-        print("Parametri CAViaR:", {k: round(v, 4) for k, v in res["caviar_params"].items()})
-        print(f"Hit Rate (target 5.00%): QR = {res['hit_rate_qr']:.2%} | CAViaR = {res['hit_rate_caviar']:.2%}")
-        print(f"Grafico salvato in: {res['fig_path']}")
+    print("\n=== Riepilogo Modulo 1 (VaR 5% - QR vs CAViaR) ===")
+    print(summary_df.round(4))
 
 
 if __name__ == "__main__":
