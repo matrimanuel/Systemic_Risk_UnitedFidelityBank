@@ -1,0 +1,18 @@
+# Byte-compiled / optimized / DLL files (Python)
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IPYNB (Jupyter Notebook checkpoints)
+.ipynb_checkpoints/
+
+# Virtual Environments (Ambienti virtuali)
+venv/
+.venv/
+env/
+
+# Data & Large Files (Evita di caricare dataset pesanti su GitHub)
+*.csv
+*.xlsx
+*.tsv
+*.json
