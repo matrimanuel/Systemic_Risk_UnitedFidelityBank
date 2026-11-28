@@ -16,3 +16,6 @@ env/
 *.xlsx
 *.tsv
 *.json
+
+#dati per licenza
+data/raw/
